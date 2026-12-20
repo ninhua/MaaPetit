@@ -1,0 +1,48 @@
+name: Build MaaPetit Windows x64 test ZIP
+
+on:
+  push:
+    branches: [ci/crop-hover-windows]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 75
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: client/src-tauri
+      - name: Build and verify Windows x64 portable package
+        shell: pwsh
+        run: ./scripts/build.ps1 -Action Package -InstallerMode Skip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: MaaPetit-Windows-x64-test
+          path: artifacts/*-win-x86_64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
